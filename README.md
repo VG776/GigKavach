@@ -11,6 +11,21 @@
 
 ---
 
+### 🏗️ System Architecture
+
+```mermaid
+flowchart LR
+    W["Delivery Partner<br/>(WhatsApp / Worker PWA)"] <-->|Twilio / REST| API["FastAPI Backend<br/>& DCI Engine"]
+    API <-->|Cache & Locks| R["Upstash Redis"]
+    API <-->|State & Payouts| DB["Supabase PostgreSQL"]
+    EXT["External Feeds<br/>(Weather, AQI, NDMA, RSS)"] -->|Every 5 min| API
+    API -->|DCI >= 65| ML["XGBoost Payout<br/>& Isolation Forest Fraud"]
+    ML -->|Approved| PAY["Razorpay UPI Payout"]
+    API --> ADM["React Admin Dashboard<br/>& Leaflet Heatmap"]
+```
+
+---
+
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                        GIGKAVACH                                │
