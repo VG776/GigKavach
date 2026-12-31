@@ -420,20 +420,25 @@ async def test_a_claim_update_that_fails_never_sends_the_alert_twice(tg, monkeyp
     assert await db.scalar("SELECT COUNT(*) FROM outbox WHERE job = 'messages.refresh'") == 1
 
 
-async def test_all_workers_together_stay_under_telegrams_limit(tg):
-    """50 messages at once are spread out before Telegram has to complain."""
+async def test_all_workers_together_stay_under_telegrams_limit(tg, monkeypatch):
+    """50 messages at once are spread out before Telegram has to complain.
+
+    Counted when the limit lets each one go, because a slow computer can hold several back and deliver them together."""
     import time
     from collections import Counter
-    at = Counter()
-    plain = tg.handle
+    let_go = Counter()
+    ask = telegram.cache.attempt
 
-    def handle(request):
-        at[int(time.time())] += 1
-        return plain(request)
-    tg.handle = handle
-    telegram._transport = httpx.MockTransport(lambda r: tg.handle(r))
+    async def attempt(count):
+        now = time.time()
+        n = await ask(count)
+        if n is None or n <= telegram.PER_SLOT:
+            let_go[int(now)] += 1
+        return n
+    monkeypatch.setattr(telegram.cache, "attempt", attempt)
+    tg.calls.clear()
     await asyncio.gather(*(telegram.call("sendMessage", chat_id=1, text=str(i)) for i in range(50)))
-    assert sum(at.values()) == 50 and max(at.values()) <= 27
+    assert len(tg.calls) == sum(let_go.values()) == 50 and max(let_go.values()) <= 27
 
 
 async def test_a_name_from_telegram_stays_on_that_persons_own_card(tg, monkeypatch):

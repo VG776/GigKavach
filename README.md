@@ -22,11 +22,11 @@
 
 </div>
 
-## Watch it in 76 seconds
+## Watch it in 96 seconds
 
-https://github.com/user-attachments/assets/34d6ef26-c0e9-42ae-8da6-fff5d70627ac
+https://github.com/user-attachments/assets/1aeb767f-e2c8-42ff-8e5e-04298d3ce00a
 
-The recordings are of the real app. The storm that pays 13 riders plays at normal speed.
+The recordings are of the real app. The storm that pays 13 riders plays at normal speed. The last part is the Telegram bot on a real phone, being paid for a pretend storm.
 
 ## What it does
 
