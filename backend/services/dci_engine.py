@@ -6,11 +6,12 @@ SEVERITY_TIERS = ((95, "catastrophic"), (80, "critical"), (65, "high"), (50, "mo
 OFFICIAL_ALERT_SCORE = 95
 
 
-def calculate_dci(scores: dict[str, float | None], city: str, official_alert: bool = False) -> int:
+def calculate_dci(scores: dict[str, float | None], city: str, official_alert: bool = False, at_least: int = 0) -> int:
     """A missing signal (None) is left out and the others are re-weighted.
 
     An official red alert sets the score to 95: the weights alone can't reach
-    65 from one extreme signal, however severe it is.
+    65 from one extreme signal, however severe it is. `at_least` lifts a low
+    score for the same reason: very heavy rain passes the level that pays.
     """
     if official_alert:
         return OFFICIAL_ALERT_SCORE
@@ -18,8 +19,8 @@ def calculate_dci(scores: dict[str, float | None], city: str, official_alert: bo
     known = {s: scores[s] for s in SIGNALS if scores.get(s) is not None}
     total = sum(weights[s] for s in known)
     if not total:
-        return 0
-    return min(100, max(0, round(sum(v * weights[s] for s, v in known.items()) / total)))
+        return at_least
+    return min(100, max(at_least, round(sum(v * weights[s] for s, v in known.items()) / total)))
 
 
 def get_severity_tier(score: int) -> str:

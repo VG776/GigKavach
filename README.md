@@ -7,6 +7,7 @@
 
 <br><br>
 
+<a href="https://github.com/Sumukh-2006/GigKavach/actions/workflows/tests.yml"><img src="https://github.com/Sumukh-2006/GigKavach/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
 <img src="https://img.shields.io/badge/React_19-0b7ea4?style=flat-square&logo=react&logoColor=white" alt="React 19">
 <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
 <img src="https://img.shields.io/badge/XGBoost-ff6b35?style=flat-square" alt="XGBoost">
@@ -23,7 +24,7 @@
 
 ## Watch it in 76 seconds
 
-<a href="docs/assets/gigkavach.mp4"><img src="docs/assets/video.jpg" width="100%" alt="Play the video: the idea, then recordings of the real app"></a>
+https://github.com/user-attachments/assets/34d6ef26-c0e9-42ae-8da6-fff5d70627ac
 
 The recordings are of the real app. The storm that pays 13 riders plays at normal speed.
 
@@ -141,7 +142,7 @@ The bot's menu has your cover, your area's risk, your week, past payouts, shift 
   <img src="docs/assets/flow-light.svg" width="100%" alt="Weather and news feed a score engine, then ML models, then chat and UPI">
 </picture>
 
-It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL off, pages come from a standby copy. If a worker process dies, another finishes its payouts, and nobody is paid twice. [The failure tests](docs/test-results/failure-test.txt) break each part on purpose to prove it, and a test of the whole system passes all 27 checks, including a full power cut.
+It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL off, pages come from a standby copy. If a worker process dies, another finishes its payouts, and nobody is paid twice. The **System** page shows payout speed, queues and errors, and warns when a part stops. [The failure tests](docs/test-results/failure-test.txt) break each part on purpose to prove it, and a test of the whole system passes all 27 checks, including a full power cut.
 
 | Measured on a MacBook, 30 Dec 2026 | Result | Target |
 |---|---|---|
@@ -154,23 +155,26 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 
 **What is pretend:** payments use a mock bank, the chat is a simulator (Telegram is optional), and the models are trained on made-up data, so their scores don't show real-world accuracy. Delivery platforms share no public data, so live scores use four of the five signals.
 
+**What real weather showed:** [three years of past weather](docs/test-results/weather-replay.md), replayed through the payout rules, first paid on none of 12 known bad days. One extreme signal couldn't trigger cover, so very heavy rain now does by itself, which catches 3. The other 9 don't show up in free weather data as rain or smog that strong; catching them needs rain gauges and local air sensors.
+
 ## Read more
 
 - [Architecture](docs/ARCHITECTURE.md): the parts, the payout rules and what happens when each part fails
 - [Viva notes](docs/VIVA.md): each DBMS and distributed systems idea, where it is in the code, and how to show it
-- [API reference](docs/API.md) · [Hosting it](docs/HOSTING.md) · [Test results](docs/test-results/)
+- [API reference](docs/API.md) · [Hosting it](docs/HOSTING.md) · [Live demo manual](docs/DEMO.pdf) · [Test results](docs/test-results/)
 
 ### Tests
 
 ```bash
-scripts/test-backend.sh                  # 374 tests on real MySQL and Redis
+scripts/test-backend.sh                  # 425 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
-npm run e2e                              # 45 full journeys in Chrome; the project must be running. They start a demo storm
+npm run e2e                              # 49 full journeys in Chrome; the project must be running. They start a demo storm
 ../scripts/test-buttons.sh               # presses every button that changes data and checks the database, on a separate copy
 ../scripts/test-system.sh                # everything together, then every part switched off while it works, on a separate copy (20 minutes)
 python3 ../scripts/check-live.py         # is live data arriving, and is every score right? Only reads
 python3 scripts/failure-test.py          # breaks things on purpose
 scripts/load-test.sh                     # measures speed, then resets the demo data
+scripts/backtest.sh                      # replays three years of real weather through the payout rules
 scripts/stress-bot.sh                    # 60 people at once, on a stand-in for Telegram
 cd frontend && npm run stress            # smoothness, memory and a crowd of 300
 ```

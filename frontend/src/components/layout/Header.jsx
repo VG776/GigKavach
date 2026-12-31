@@ -9,7 +9,7 @@ import { Loaded, Simulated } from '../common/ui';
 import { Palette } from './Palette';
 
 const STATUS = { live: ['bg-green-500 animate-pulse', 'Live'], polling: ['bg-amber-500', 'Refreshing every 15 s'], recorded: ['bg-blue-500', 'Recorded'] };
-const WHERE = { event: '/heatmap', review: '/fraud', appeal: '/fraud?tab=appeals', hold: '/payouts?status=on_hold' };
+const WHERE = { event: '/heatmap', review: '/fraud', appeal: '/fraud?tab=appeals', hold: '/payouts?status=on_hold', system: '/system' };
 
 function useOutside(close) {
   const ref = useRef(null);

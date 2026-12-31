@@ -72,6 +72,13 @@ def test_missing_signals_are_left_out_not_counted_as_zero():
     assert calculate_dci({}, "Mumbai") == 0
 
 
+def test_very_heavy_rain_lifts_a_low_score_and_never_lowers_a_high_one():
+    rain = dict(weather=100, aqi=0, heat=0, social=0, platform=None)
+    assert calculate_dci(rain, "Mumbai", at_least=65) == 65
+    assert calculate_dci(rain | dict(social=100), "Mumbai", at_least=65) == 76
+    assert calculate_dci(rain, "Mumbai", official_alert=True, at_least=65) == 95
+
+
 def test_official_alert_overrides():
     assert calculate_dci({}, "Delhi", official_alert=True) == 95
 

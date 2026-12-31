@@ -13,6 +13,7 @@ import db
 from api import auth, chat, demo, insights, me, operations, system
 from config.settings import get_settings
 from ml import models
+from utils import errors
 from utils.heartbeat import beat_forever
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -51,5 +52,7 @@ async def database_down(_: Request, __: db.DatabaseDown):
 
 
 @app.exception_handler(Exception)
-async def unexpected(_: Request, __: Exception):
+async def unexpected(request: Request, e: Exception):
+    route = request.scope.get("route")  # its pattern, so no id or phone number is kept
+    await errors.note("api", f"{request.method} {route.path if route else 'unknown'}", e)
     return JSONResponse({"detail": "Something went wrong on our side."}, 500)

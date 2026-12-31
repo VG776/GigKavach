@@ -4,7 +4,6 @@ import hashlib
 import hmac
 import json
 import secrets
-from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -13,20 +12,11 @@ import cache
 import db
 from api.deps import staff
 from config.settings import get_settings
-from ml import models
 from queueing import jobs
+from services import monitor
 from utils import clock
 
 router = APIRouter(tags=["system"])
-
-
-async def _mysql_up() -> bool:
-    try:
-        async with asyncio.timeout(4), db.tx() as c:
-            await db.run(c, "SELECT 1")
-        return True
-    except (db.DatabaseDown, asyncio.TimeoutError):
-        return False
 
 
 @router.get("/alive")
@@ -37,35 +27,20 @@ async def alive():
 
 @router.get("/health")
 async def health():
-    mysql, redis = await asyncio.gather(_mysql_up(), cache.ping())
+    mysql, redis = await asyncio.gather(monitor.mysql_up(), cache.ping())
     status = "ok" if mysql and redis else "degraded" if mysql else "down"
     return JSONResponse(dict(status=status, mysql=mysql, redis=redis), 200 if mysql else 503)
 
 
 @router.get("/health/detail", dependencies=[Depends(staff)])
 async def health_detail():
-    now = clock.utcnow()
-    mysql, redis = await asyncio.gather(_mysql_up(), cache.ping())
-    queue = {r["status"]: r["n"] for r in await db.fetch("SELECT status, COUNT(*) AS n FROM outbox GROUP BY status")}
-    seen = await db.fetch("SELECT name, kind, detail, seen_at FROM heartbeats WHERE seen_at > :t ORDER BY kind, name", t=now - timedelta(seconds=45))
-    checked = await db.one("SELECT MAX(last_checked_at) AS latest, SUM(weather_down_since IS NOT NULL) AS down FROM zones")
-    lag = None
-    if db.standby():
-        lag = await _standby_lag()
-    return dict(mysql=mysql, redis=redis, models=models.status(), queue=dict(waiting=queue.get("pending", 0) + queue.get("queued", 0), failed=queue.get("dead", 0)),
-                processes=[dict(p, seen_at=clock.iso(p["seen_at"])) for p in seen], last_check=clock.iso(checked["latest"]), weather_down=int(checked["down"] or 0),
-                standby=lag, live_signals=get_settings().LIVE_SIGNALS, payments=get_settings().PAYMENT_GATEWAY, chat=get_settings().CHAT_CHANNEL)
+    return await monitor.health()
 
 
-async def _standby_lag() -> dict:
-    """How far behind the standby copy is, using the newest heartbeat each side has."""
-    try:
-        async with asyncio.timeout(4), db.standby().connect() as c:
-            copied = (await db.row(c, "SELECT MAX(seen_at) AS t FROM heartbeats"))["t"]
-        newest = await db.scalar("SELECT MAX(seen_at) FROM heartbeats")
-        return dict(up=True, seconds_behind=round(max(0, (newest - copied).total_seconds()), 1) if newest and copied else 0)
-    except Exception:
-        return dict(up=False, seconds_behind=None)
+@router.get("/monitoring", dependencies=[Depends(staff)])
+async def monitoring():
+    """Payout speed, queues, errors, and what needs attention."""
+    return await cache.cached("monitoring", 5, monitor.overview)
 
 
 @router.post("/live/ticket", dependencies=[Depends(staff)])

@@ -91,6 +91,7 @@ Errors use the matching HTTP code and `{"detail": "reason"}`: 401 not logged in,
 | GET | `/alive` | Open | This process is running. The front door uses it, so pages still open when a database is down. |
 | GET | `/health` | Open | Health |
 | GET | `/health/detail` | Admin, visitor | Health detail |
+| GET | `/monitoring` | Admin, visitor | Payout speed, queues, errors, and what needs attention. |
 | POST | `/live/ticket` | Admin, visitor | The browser can't send a login header on a live stream, so it swaps its login for a one-time ticket. |
 | GET | `/live` | One-time ticket | Live |
 | POST | `/webhooks/payments` | Signed by the gateway | Payment webhook |

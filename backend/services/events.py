@@ -16,6 +16,8 @@ MAX_GAP = timedelta(minutes=30)
 
 
 def main_cause(reading: dict, city: str) -> str:
+    if reading.get("very_heavy_rain"):
+        return "weather"
     if reading["official_alert"]:
         if reading.get("alert_cause"):
             return reading["alert_cause"]
@@ -50,7 +52,8 @@ async def _process(pincode, reading, now, simulated, trigger):
             return None
         gap = last is not None and now - last > MAX_GAP
 
-        score = calculate_dci(reading["scores"], zone["city"], reading["official_alert"])
+        score = calculate_dci(reading["scores"], zone["city"], reading["official_alert"],
+                              at_least=trigger if reading.get("very_heavy_rain") else 0)
         down_since = None
         if not reading["weather_ok"]:
             down_since = now if gap or zone["weather_down_since"] is None else zone["weather_down_since"]

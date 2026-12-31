@@ -62,6 +62,26 @@ async def test_readings_come_from_the_sources(web):
     assert r["weather_ok"] and not r["official_alert"]
 
 
+def rainy(now, day):
+    return httpx.Response(200, json={"current": {"interval": 900, "precipitation": now / 4, "temperature_2m": 28}, "hourly": {"precipitation": day}})
+
+
+@pytest.mark.parametrize("now, day, total, very_heavy", [
+    (0, [5] * 23 + [0.6], 115.6, True), (0, [5] * 23, 115.0, False), (51, [0] * 24, 0, True), (50, [0] * 24, 0, False),
+    # A broken history is unknown, not a storm, and doesn't cost us the current reading.
+    (0, [9000] + [0] * 23, None, False), (0, [-5] * 24, None, False), (0, ["x"], None, False), (0, None, None, False), (0, [], None, False),
+    (0, [120, None], 120, True)])
+async def test_very_heavy_rain_is_noticed_over_an_hour_or_a_day(web, now, day, total, very_heavy):
+    web.update({"//api.open-meteo.com": rainy(now, day), "air-quality": AIR, "thehindu": news()})
+    r = await signals.collect(ZONE)
+    assert r["very_heavy_rain"] is very_heavy and r["detail"]["weather"]["rain_24h"] == total and r["weather_ok"]
+
+
+async def test_no_weather_reading_is_not_very_heavy_rain(web):
+    web["thehindu"] = news()
+    assert (await signals.collect(ZONE))["very_heavy_rain"] is False
+
+
 async def test_old_or_unrelated_news_is_ignored(web):
     web.update({"//api.open-meteo.com": weather(), "air-quality": AIR, "thehindu": news("Bandh cripples city", hours_ago=30)})
     assert (await signals.collect(ZONE))["scores"]["social"] == 0

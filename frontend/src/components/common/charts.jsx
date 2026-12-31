@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useDark } from '../../hooks/useDark';
 import { Button } from './ui';
 
@@ -34,6 +34,21 @@ export function ScoreLine({ data, label, trigger }) {
         <ReferenceLine y={trigger} stroke={c.text} strokeDasharray="4 4" label={{ value: `Pays from ${trigger}`, position: 'insideTopLeft', fill: c.text, fontSize: 11 }} />
         <Line name="Score" dataKey="score" stroke={c.blue} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
       </LineChart>
+    </Frame>
+  );
+}
+
+export function HourBars({ data, label, name }) {
+  const c = inks(useDark());
+  return (
+    <Frame height={220} head={['Hour from', name]} rows={data.map((d) => [label(d.at), d.count])}>
+      <BarChart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} barCategoryGap={2}>
+        <CartesianGrid vertical={false} stroke={c.grid} />
+        <XAxis dataKey="at" tickFormatter={label} minTickGap={40} {...axis(c)} />
+        <YAxis allowDecimals={false} width={34} {...axis(c)} />
+        <Tooltip labelFormatter={(at) => `Hour from ${label(at)}`} cursor={{ fill: c.grid, opacity: 0.5 }} {...tip(c)} />
+        <Bar name={name} dataKey="count" fill={c.blue} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+      </BarChart>
     </Frame>
   );
 }

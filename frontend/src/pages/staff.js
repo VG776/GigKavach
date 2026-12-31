@@ -9,6 +9,7 @@ const files = {
   Fraud: () => import('./Fraud'),
   Demo: () => import('./Demo'),
   Simulator: () => import('./Simulator'),
+  System: () => import('./System'),
   Settings: () => import('./Settings'),
 };
 

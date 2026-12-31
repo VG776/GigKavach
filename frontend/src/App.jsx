@@ -10,7 +10,7 @@ import { pages } from './pages/staff';
 const Story = lazy(() => import('./story/Story'));
 const WorkerApp = lazy(() => import('./pages/worker/WorkerApp'));
 const SharedLink = lazy(() => import('./pages/worker/SharedLink'));
-const { Dashboard, Heatmap, Workers, Payouts, Analytics, Fraud, Demo, Simulator, Settings } = pages;
+const { Dashboard, Heatmap, Workers, Payouts, Analytics, Fraud, Demo, Simulator, System, Settings } = pages;
 
 export default function App() {
   return (
@@ -30,6 +30,7 @@ export default function App() {
             <Route path="/fraud" element={<Fraud />} />
             <Route path="/demo" element={<Demo />} />
             <Route path="/simulator" element={<Simulator />} />
+            <Route path="/system" element={<System />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

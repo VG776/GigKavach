@@ -33,7 +33,7 @@ const save = async (path) => {
   if (path.startsWith('/workers?')) answer.items = answer.items.filter((w) => w.sample);
   return (get[path] = answer);
 };
-for (const path of ['/dashboard', '/zones', '/health/detail', '/notifications', '/settings', '/calendar', '/jobs/dead', '/analytics?weeks=4', '/analytics?weeks=8', '/fraud', '/appeals', '/phone-changes', '/chat/contacts',
+for (const path of ['/dashboard', '/zones', '/health/detail', '/monitoring', '/notifications', '/settings', '/calendar', '/jobs/dead', '/analytics?weeks=4', '/analytics?weeks=8', '/fraud', '/appeals', '/phone-changes', '/chat/contacts',
   ...['review', 'blocked', 'approved'].map((s) => `/claims?page=1&size=20&status=${s}`), ...['paid', 'retrying', 'on_hold', 'lapsed'].map((s) => `/payouts?page=1&size=20&status=${s}`)]) await save(path);
 for (const z of get['/zones']) await save(`/zones/${z.pincode}`);
 for (const kind of ['workers', 'payouts']) for (const page of [1, 2, 3]) for (const item of (await save(`/${kind}?page=${page}&size=20`)).items) await save(`/${kind}/${item.id}`);

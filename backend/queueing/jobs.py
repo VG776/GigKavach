@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import cache
 import db
-from utils import clock
+from utils import clock, errors
 
 log = logging.getLogger("gigkavach.jobs")
 TOPICS = ("zones", "claims", "payouts", "messages")
@@ -55,6 +55,7 @@ async def process(job_id: int) -> bool:
         raise  # nothing can be recorded; the lock expires and the job runs again
     except Exception as e:
         log.exception("job %s %s failed (try %s)", job["job"], job_id, job["attempts"])
+        await errors.note("job", job["job"], e)
         dead = job["attempts"] >= MAX_ATTEMPTS
         await db.write("UPDATE outbox SET status = :s, locked_until = NULL, last_error = :e, available_at = :a, updated_at = :n "
                        "WHERE id = :i", s="dead" if dead else "pending", e=f"{type(e).__name__}: {e}"[:300], i=job_id,

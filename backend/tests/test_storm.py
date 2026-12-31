@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+import cache
 import db
 from queueing import jobs
 from services import claims, events, payouts, policies
@@ -185,6 +186,24 @@ async def test_scheduled_strike_is_not_covered_but_rain_that_day_is():
     await check(CLEAR, 1); await check(CLEAR, 1, 5)
     await check(STORM, 2)
     assert await db.scalar("SELECT COUNT(*) FROM claims") == 1
+
+
+async def test_very_heavy_rain_pays_without_any_other_signal_even_on_a_strike_day():
+    w = await insured()
+    await db.write("INSERT INTO calendar_events (kind, name, city, start_date, end_date) "
+                   "VALUES ('scheduled', 'Announced strike', 'Bengaluru', :d, :d)", d=clock.ist_today())
+    calm = dict(weather=0, aqi=0, heat=0, social=100, platform=None)
+    await db.write("INSERT INTO app_settings VALUES ('trigger_score', CAST('70' AS JSON), :t)", t=clock.utcnow())
+    await cache.drop("settings")
+    await check(dict(scores=calm, official_alert=False, very_heavy_rain=False, weather_ok=True, detail={}))
+    assert await db.scalar("SELECT COUNT(*) FROM dci_events") == 0
+    for m in range(5, 65, 15):
+        await check(dict(scores=calm, official_alert=False, very_heavy_rain=True, weather_ok=True, detail={}), 0, m)
+    event = await db.one("SELECT cause, peak_score, excluded_reason FROM dci_events")
+    assert (event["cause"], event["peak_score"], event["excluded_reason"]) == ("weather", 70, None)
+    await check(CLEAR, 1, 5); await check(CLEAR, 1, 10)
+    await jobs.drain()
+    assert [r["worker_id"] for r in await paid()] == [w["id"]]
 
 
 async def test_weather_outage_over_30_minutes_pays_half():

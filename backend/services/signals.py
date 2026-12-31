@@ -22,6 +22,7 @@ from utils import clock
 
 log = logging.getLogger("gigkavach.signals")
 LAST_GOOD = timedelta(minutes=30)
+VERY_HEAVY_RAIN = 115.6  # mm in 24 hours, the India Meteorological Department's own line
 _transport = None  # tests replace this
 _breakers: dict[str, list] = {}  # source -> [failures, skip until]
 _memory: dict[str, dict] = {}  # this process's own copy, for when Redis is down
@@ -36,6 +37,11 @@ ALERT_ROW = re.compile(r'identifier=(\d+)">(.*?)</a>', re.S)
 
 def rain_score(mm_per_hour: float) -> int:
     return 100 if mm_per_hour > 50 else 70 if mm_per_hour > 20 else 40 if mm_per_hour > 5 else 0
+
+
+def very_heavy(mm_per_hour: float, mm_in_24_hours: float | None) -> bool:
+    """Enough rain to stop work whatever the other signals say."""
+    return mm_per_hour > 50 or (mm_in_24_hours or 0) >= VERY_HEAVY_RAIN
 
 
 def aqi_score(aqi: float) -> int:
@@ -57,8 +63,17 @@ def _sane(value, low: float, high: float) -> float:
     return float(value)
 
 
-def _weather(rain, temp, source: str) -> dict:
-    return dict(rain=round(_sane(rain, 0, 500), 1), temp=_sane(temp, -40, 60), source=source)
+def _weather(rain, temp, source: str, rain_24h: float | None = None) -> dict:
+    return dict(rain=round(_sane(rain, 0, 500), 1), rain_24h=rain_24h, temp=_sane(temp, -40, 60), source=source)
+
+
+def _day_of_rain(body: dict) -> float | None:
+    """The last 24 hourly totals added up. An unreadable history is unknown; the current reading still counts."""
+    try:
+        known = [_sane(mm, 0, 500) for mm in body["hourly"]["precipitation"] if mm is not None]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return round(sum(known), 1) if known else None
 
 
 def _current(body: dict) -> dict:
@@ -102,10 +117,10 @@ async def _tomorrow(zone):
 
 async def _open_meteo(zone):
     r = await _get("open-meteo", "https://api.open-meteo.com/v1/forecast", latitude=zone["lat"], longitude=zone["lng"],
-                   current="temperature_2m,precipitation")
+                   current="temperature_2m,precipitation", hourly="precipitation", past_hours=23, forecast_hours=1)
     now = _current(r.json())
     # Rain is the total over a short interval; turn it into millimetres an hour.
-    return _weather(float(now["precipitation"]) * 3600 / now["interval"], now["temperature_2m"], "Open-Meteo")
+    return _weather(float(now["precipitation"]) * 3600 / now["interval"], now["temperature_2m"], "Open-Meteo", _day_of_rain(r.json()))
 
 
 async def _aqicn(zone):
@@ -187,7 +202,7 @@ async def collect(zone: dict) -> dict:
     empty = dict(weather=None, aqi=None, heat=None, social=None, platform=None)
     s = get_settings()
     if not s.LIVE_SIGNALS:
-        return dict(scores=empty, official_alert=False, weather_ok=True, detail={"live": False})
+        return dict(scores=empty, official_alert=False, very_heavy_rain=False, weather_ok=True, detail={"live": False})
     pin, city = zone["pincode"], zone["city"]
     weather, air, news, official = await asyncio.gather(
         _reading("weather", pin, 10, [_tomorrow, _open_meteo] if s.TOMORROW_IO_API_KEY else [_open_meteo], zone),
@@ -196,12 +211,13 @@ async def collect(zone: dict) -> dict:
         _reading("official", city, 10, [_official], zone))
     # If nothing outside answers, our own internet is down. That isn't a weather outage, so it must not pay anyone.
     offline = not any((weather, air, news, official))
-    show = lambda r, *keys: None if r is None else {k: r[k] for k in (*keys, "source", "old")}
+    show = lambda r, *keys: None if r is None else {k: r.get(k) for k in (*keys, "source", "old")}
     # If the site stops answering during a storm, an alert it gave us stands until its own end time.
     alert = bool(official and official["alert"] and official["ends"] > time.time())
     # Delivery platforms publish no such data, so live scores use four of the five signals.
     return dict(scores=dict(weather=weather and rain_score(weather["rain"]), heat=weather and heat_score(weather["temp"]),
                             aqi=air and aqi_score(air["aqi"]), social=news and news["score"], platform=None),
+                very_heavy_rain=weather is not None and very_heavy(weather["rain"], weather.get("rain_24h")),
                 official_alert=alert, alert_cause=official["cause"] if alert else None, weather_ok=weather is not None or offline,
-                detail=dict(weather=show(weather, "rain", "temp"), aqi=show(air, "aqi"), social=show(news, "headlines"),
+                detail=dict(weather=show(weather, "rain", "rain_24h", "temp"), aqi=show(air, "aqi"), social=show(news, "headlines"),
                             official=official["title"] if alert else None, alerts_checked=official is not None, offline=offline))

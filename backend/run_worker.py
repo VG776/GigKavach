@@ -9,6 +9,7 @@ import cache
 import db
 from ml import models
 from queueing import jobs, streams
+from utils import errors
 from utils.heartbeat import beat_forever
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -29,8 +30,9 @@ async def keep(work, stop: asyncio.Event) -> None:
         except db.DatabaseDown:
             log.warning("main database unavailable; waiting")
             await asyncio.sleep(2)
-        except Exception:
+        except Exception as e:
             log.exception("unexpected failure; carrying on")
+            await errors.note("worker", work.__name__, e)
             await asyncio.sleep(1)
 
 

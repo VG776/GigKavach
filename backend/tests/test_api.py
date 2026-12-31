@@ -113,7 +113,7 @@ async def data(api):
 
 
 GETS = ["/dashboard", "/analytics", "/zones", "/zones/560034", "/events", "/workers", "/payouts", "/claims", "/fraud", "/appeals",
-        "/phone-changes", "/settings", "/calendar", "/chat/contacts", "/activity", "/health/detail", "/notifications", "/search?q=560034", "/jobs/dead"]
+        "/phone-changes", "/settings", "/calendar", "/chat/contacts", "/activity", "/health/detail", "/monitoring", "/notifications", "/search?q=560034", "/jobs/dead"]
 
 
 async def test_every_page_loads_with_real_data(api, data):

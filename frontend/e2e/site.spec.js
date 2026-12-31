@@ -34,7 +34,7 @@ test('every page opens with real data and no errors', async ({ page }) => {
   const problems = watch(page);
   await signIn(page);
   await expect(page.getByText('Live', { exact: true })).toBeVisible();
-  for (const [path, text] of [['dashboard', 'System health'], ['heatmap', 'All areas'], ['workers', 'in total'], ['payouts', 'in total'], ['analytics', 'Paid by cause'], ['fraud', 'Fraud model'], ['demo', 'New disruption'], ['simulator', 'Chat as an existing worker'], ['settings', 'Failed jobs']]) {
+  for (const [path, text] of [['dashboard', 'System health'], ['heatmap', 'All areas'], ['workers', 'in total'], ['payouts', 'in total'], ['analytics', 'Paid by cause'], ['fraud', 'Fraud model'], ['demo', 'New disruption'], ['simulator', 'Chat as an existing worker'], ['system', 'Payouts sent by hour'], ['settings', 'Failed jobs']]) {
     await page.goto(`/${path}`);
     await expect(page.getByText(text).first()).toBeVisible();
     await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});

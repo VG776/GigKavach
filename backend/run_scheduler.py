@@ -13,7 +13,7 @@ from queueing import jobs
 from queueing.leader import Leader
 from services import claims, payouts, policies
 from services.chat import commands
-from utils import clock
+from utils import clock, errors
 from utils.heartbeat import beat_forever
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -49,7 +49,7 @@ async def hourly(now) -> None:
     await jobs.purge_done()
     await commands.close_forgotten_shifts()
     async with db.tx() as c:
-        for table, column, days in (("dci_logs", "created_at", 90), ("telemetry_pings", "created_at", 30), ("sessions", "expires_at", 1), ("share_tokens", "expires_at", 7)):
+        for table, column, days in (("dci_logs", "created_at", 90), ("telemetry_pings", "created_at", 30), ("sessions", "expires_at", 1), ("share_tokens", "expires_at", 7), ("error_log", "last_at", 7)):
             await db.run(c, f"DELETE FROM {table} WHERE {column} < :t LIMIT 20000", t=now - timedelta(days=days))
 
 
@@ -94,8 +94,9 @@ async def main():
             if telegram:
                 telegram.cancel()
             log.warning("main database unavailable; waiting")
-        except Exception:
+        except Exception as e:
             log.exception("scheduled task failed; it will be tried again")
+            await errors.note("schedule", "scheduled tasks", e)
         try:
             await asyncio.wait_for(stop.wait(), 5)
         except asyncio.TimeoutError:

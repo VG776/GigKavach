@@ -15,7 +15,7 @@ const Ok = ({ ok, children }) => <Badge kind={ok ? 'success' : 'danger'}>{childr
 function Health() {
   const health = useData('/health/detail', { every: 15000 });
   return (
-    <Card title="System health"><Loaded from={health}>{(h) => {
+    <Card title="System health" extra={<Link className="text-sm underline" to="/system">See more</Link>}><Loaded from={health}>{(h) => {
       const count = (kind) => h.processes.filter((p) => p.kind === kind).length;
       return <Facts rows={[
         ['Main database', <Ok key="m" ok={h.mysql} />], ['Standby database', h.standby ? <Ok key="s" ok={h.standby.up}>{h.standby.up ? `${h.standby.seconds_behind} s behind` : 'Down'}</Ok> : 'Not set up'],

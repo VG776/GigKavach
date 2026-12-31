@@ -54,3 +54,13 @@ test('every API process off: what was on the screen stays, the front page opens,
   } finally { await on('api-1', 'api-2'); }
   await page.getByRole('link', { name: 'Workers', exact: true }).first().click(); await expect(page.locator('main :text("Bengaluru"):visible').first()).toBeVisible({ timeout: 40000 }); expect((await api('GET', '/dashboard')).status).toBe(200);
 });
+
+test('both workers off: the System page and the bell say so, and the warning goes away by itself', async ({ page }) => {
+  await open(page, '/system'); await expect(page.getByText('Payouts sent by hour')).toBeVisible(); const alarm = page.getByText('No worker is running, so claims, payouts and messages are waiting.');
+  await expect(alarm).toHaveCount(0, { timeout: 60000 }); off('worker-1', 'worker-2');
+  try {
+    await expect(alarm.first()).toBeVisible({ timeout: 80000 }); await page.reload(); await page.getByRole('button', { name: 'Notifications, new' }).click(); await expect(page.getByRole('button', { name: /No worker is running/ })).toBeVisible();
+    await page.keyboard.press('Escape'); await page.mouse.click(5, 5);
+  } finally { await on('worker-1', 'worker-2'); }
+  await page.goto(`${SITE}/system`); await expect(page.locator('main')).toContainText(/Everything is working|Needs attention/); await expect(page.locator('main').getByText(/No worker is running/)).toHaveCount(0, { timeout: 60000 });
+});

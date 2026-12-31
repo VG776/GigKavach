@@ -1,7 +1,9 @@
 import '@testing-library/jest-dom';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { server } from './server';
 import { resetClients } from '../src/api/client';
+
+configure({ asyncUtilTimeout: 5000 }); // pages load on demand, which takes over a second on a busy computer
 
 // jsdom has no layout, map or live-stream support.
 vi.mock('leaflet', () => {
@@ -13,11 +15,13 @@ for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(glo
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }); // less motion, so no waiting for animations
 globalThis.EventSource = class { static all = []; constructor(url) { this.url = url; globalThis.EventSource.all.push(this); } addEventListener() {} close() { this.closed = true; } };
-// Node's fetch rejects the test browser's own kind of signal, so requests run without a time limit here. e2e/site.spec.js covers the limits.
-AbortSignal.timeout = () => undefined;
-globalThis.AbortController = class { signal = undefined; abort() {} };
 Element.prototype.scrollTo = () => {};
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' });
+  // Node's fetch rejects the test browser's own kind of signal, so requests run without a time limit here. e2e/site.spec.js covers the limits.
+  const real = globalThis.fetch;
+  globalThis.fetch = (url, { signal: _, ...options } = {}) => real(url, options);
+});
 afterEach(() => { cleanup(); server.resetHandlers(); localStorage.clear(); sessionStorage.clear(); resetClients(); globalThis.EventSource.all = []; });
 afterAll(() => server.close());

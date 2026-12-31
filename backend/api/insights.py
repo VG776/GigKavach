@@ -7,7 +7,7 @@ import cache
 import db
 from api.deps import admin, staff
 from ml import models
-from services import app_settings
+from services import app_settings, monitor
 from services.payouts import mask_phone
 from utils import clock
 
@@ -144,7 +144,10 @@ async def notifications():
         " ORDER BY a.id DESC LIMIT 5) UNION ALL "
         "(SELECT 'hold', CONCAT('Payout on hold: ₹', p.amount), p.updated_at, FALSE FROM payouts p WHERE p.status = 'on_hold' ORDER BY p.updated_at DESC LIMIT 5) "
         "ORDER BY at DESC LIMIT 12")
-    return [dict(r, at=clock.iso(r["at"]), simulated=bool(r["simulated"])) for r in rows]
+    # A serious problem counts as new once an hour, until it is solved.
+    hour = clock.utcnow().replace(minute=0, second=0, microsecond=0)
+    wrong = [dict(kind="system", text=p["text"], at=clock.iso(hour), simulated=False) for p in (await cache.cached("monitoring", 5, monitor.overview))["problems"] if p["level"] == "bad"]
+    return sorted(wrong + [dict(r, at=clock.iso(r["at"]), simulated=bool(r["simulated"])) for r in rows], key=lambda n: n["at"], reverse=True)
 
 
 @router.get("/activity", dependencies=[Depends(admin)])

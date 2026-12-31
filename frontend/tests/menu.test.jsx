@@ -13,7 +13,7 @@ const peek = () => document.querySelector('.peek');
 test('the menu has three named groups and still reaches every page', async () => {
   open(); await screen.findByText('187');
   const pages = (group) => within(screen.getByRole('list', { name: group })).getAllByRole('link').map((a) => a.getAttribute('href'));
-  expect(pages('Monitor')).toEqual(['/dashboard', '/heatmap', '/fraud']);
+  expect(pages('Monitor')).toEqual(['/dashboard', '/heatmap', '/fraud', '/system']);
   expect(pages('Financial')).toEqual(['/payouts', '/analytics']);
   expect(pages('Workspace')).toEqual(['/workers', '/demo', '/simulator', '/settings']);
   expect(link('Dashboard')).toHaveAttribute('aria-current', 'page');
